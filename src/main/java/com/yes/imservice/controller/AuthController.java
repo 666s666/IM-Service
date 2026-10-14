@@ -1,11 +1,13 @@
 package com.yes.imservice.controller;
 
+import com.yes.imservice.proj.dto.LoginDTO;
 import com.yes.imservice.proj.dto.RegisterDTO;
 import com.yes.imservice.proj.result.Result;
 import com.yes.imservice.proj.vo.RegisterVO;
 import com.yes.imservice.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,9 +24,13 @@ public class AuthController {
     private UserService userService;
     @PostMapping("/register")
     @Operation(summary = "用户注册")
-    public Result<RegisterVO> register(@RequestBody RegisterDTO registerDTO){
+    public Result<RegisterVO> register(@RequestBody @Valid RegisterDTO registerDTO){
         RegisterVO registerVO = userService.add(registerDTO);
         return Result.success(registerVO);
+    }
+    @PostMapping("/login")
+    public Result login(@RequestBody @Valid LoginDTO loginDTO){
+        return Result.success(userService.login(loginDTO));
     }
 
 }

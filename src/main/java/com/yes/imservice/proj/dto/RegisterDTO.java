@@ -8,11 +8,11 @@ import lombok.Data;
 @Data
 public class RegisterDTO {
     @NotBlank
-    @Pattern(regexp = "^[a-zA-Z0-9]{4,32}",message="用户名长度需要4~32")
-    private String userName;
+    @Pattern(regexp = "^[a-zA-Z0-9_]{4,32}$",message="用户名长度需要4~32")
+    private String username;
     @NotBlank
     @Size(min=4,max=16,message="密码长度必须在4~16")
     private String password;
     @Size(max=32)
-    private String nickName;
+    private String nickname;
 }

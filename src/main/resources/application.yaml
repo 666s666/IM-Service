@@ -1,3 +1,45 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
 spring:
+
   application:
-    name: IM-Service
+    name: IM-Services
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${IM_DB_URL}
+    username: ${IM_DB_USERNAME}
+    password: ${IM_DB_PASSWORD}
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  group-configs:
+    - group: 用户模块
+      paths-to-match: /user/**
+      packages-to-scan: com.yes.controller
+    - group: 注册登入模块
+      paths-to-match: /auth/**
+      packages-to-scan: com.yes.controller
+
+knife4j:
+  enable: true
+  production: false
+  setting:
+    language: zh_cn
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl:  org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+im:
+  jwt:
+    secret: ${JWT_SECRET}
+    expire-hours: 168
