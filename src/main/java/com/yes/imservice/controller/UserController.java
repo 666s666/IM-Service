@@ -1,0 +1,32 @@
+package com.yes.imservice.controller;
+
+import com.yes.imservice.context.UserContext;
+import com.yes.imservice.proj.dto.PageDTO;
+import com.yes.imservice.proj.entity.UserInfo;
+import com.yes.imservice.proj.result.PageResult;
+import com.yes.imservice.proj.result.Result;
+import com.yes.imservice.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/users")
+@Tag(name="用户接口")
+public class UserController {
+    @Autowired
+    UserService userService;
+    @GetMapping("/me")
+    @Operation(summary="用户信息")
+    public Result<UserInfo> me(){
+        return Result.success(userService.getByUserId(UserContext.getId()));
+    }
+    @GetMapping
+    @Operation(summary="搜索用户")
+    public Result<PageResult> search(@RequestBody PageDTO pageDTO){
+        return Result.success(userService.page(pageDTO));
+
+    }
+}

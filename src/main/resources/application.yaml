@@ -25,7 +25,7 @@ springdoc:
       packages-to-scan: com.yes.controller
     - group: 注册登入模块
       paths-to-match: /auth/**
-      packages-to-scan: com.yes.controller
+      packages-to-scan: com.yes.imservice.controller
 
 knife4j:
   enable: true

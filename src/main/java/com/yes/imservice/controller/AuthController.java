@@ -29,6 +29,7 @@ public class AuthController {
         return Result.success(registerVO);
     }
     @PostMapping("/login")
+    @Operation(summary="用户登入")
     public Result login(@RequestBody @Valid LoginDTO loginDTO){
         return Result.success(userService.login(loginDTO));
     }
