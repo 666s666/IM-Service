@@ -86,7 +86,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public PageResult page(PageDTO pageDTO) {
-        Page<User> page = lambdaQuery().like(StringUtils.hasText(pageDTO.getKeyword()), User::getUsername, pageDTO.getKeyword())
+        Page<User> page = lambdaQuery()
+                .eq(User::getStatus,0)
+                .like(StringUtils.hasText(pageDTO.getKeyword()), User::getUsername, pageDTO.getKeyword())
+                .orderByDesc(User::getCreateTime)
                 .page(new Page<User>(pageDTO.getPage(),pageDTO.getPageSize()));
         List<UserInfo> list = page.getRecords().stream().map(this::convert).collect(Collectors.toList());
         PageResult pr = new PageResult();
