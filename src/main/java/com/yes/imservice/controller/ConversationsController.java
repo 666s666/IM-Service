@@ -20,6 +20,6 @@ public class ConversationsController {
     ConversationsService conversationsService;
     @PostMapping("/single")
     public Result<ConversationVO> create(@RequestBody Long peerUserId){
-            return Result.success(conversationsService.add(peerUserId);
+            return Result.success(conversationsService.add(peerUserId));
     }
 }

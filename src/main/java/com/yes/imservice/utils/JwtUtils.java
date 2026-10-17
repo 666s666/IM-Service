@@ -37,7 +37,7 @@ public class JwtUtils {
                     .getPayload()
                     .getSubject()
             );
-        }catch(BizException e){
+        }catch(Exception e){
             throw new BizException(ErrorCode.UNAUTHORIZED.getCode(),ErrorCode.UNAUTHORIZED.getMessage());
         }
 

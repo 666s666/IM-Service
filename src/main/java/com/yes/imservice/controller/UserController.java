@@ -25,8 +25,8 @@ public class UserController {
     }
     @GetMapping
     @Operation(summary="搜索用户")
-    public Result<PageResult> search(@RequestBody PageDTO pageDTO){
-        return Result.success(userService.page(pageDTO));
+    public Result<PageResult> search(@RequestParam(required = false) String keyword,@RequestParam(defaultValue="1") Integer page,@RequestParam(defaultValue = "20") Integer pageSize){
+        return Result.success(userService.page(new PageDTO(keyword,page,pageSize)));
 
     }
 }

@@ -61,12 +61,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public LoginVO login(LoginDTO loginDTO) {
         User user = query().eq("username", loginDTO.getUsername()).one();
-        if (user == null || passwordEncoder.matches(loginDTO.getPassword(), user.getPassword())) {
-            throw new BizException(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMessage());
+        if (user == null || !passwordEncoder.matches(loginDTO.getPassword(), user.getPassword())) {
+            throw new BizException(ErrorCode.UNAUTHORIZED.getCode(),"用户名或密码错误");
         }
         LoginVO login = new LoginVO();
         login.setAccessToken(jwtUtils.create(user.getId(), user.getUsername()));
-        login.setExpired(168 * 3600L);
+        login.setExpiresIn(168 * 3600L);
         UserInfo userInfo = new UserInfo();
         BeanUtils.copyProperties(user, userInfo);
         userInfo.setUserId(user.getId());
@@ -77,7 +77,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public UserInfo getByUserId(Long userId) {
-        User user = getById(userId);
+        User user = query().eq(true,"id",userId).eq(true,"status",0).one();
+        if(user==null){
+            throw new BizException(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMessage());
+        }
         UserInfo userInfo = new UserInfo();
         BeanUtils.copyProperties(user, userInfo);
         userInfo.setUserId(user.getId());

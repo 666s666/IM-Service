@@ -6,6 +6,6 @@ import lombok.Data;
 @Data
 public class LoginVO {
     private String accessToken;
-    private Long expired;
+    private Long expiresIn;
     private UserInfo userInfo;
 }

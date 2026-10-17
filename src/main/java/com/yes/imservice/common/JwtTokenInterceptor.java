@@ -24,7 +24,12 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
         if(!(handler instanceof HandlerMethod)){
             return true;
         }
-        String token = request.getHeader("token");
+        String auth = request.getHeader("Authorization");
+        if(auth==null||!auth.startsWith("Bearer")){
+            throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage());
+        }
+
+        String token = auth.substring(7);
         try{
             log.info("校验token:{}",token);
             Long userId = jwtUtils.parseUserId(token);
@@ -34,5 +39,9 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
             response.setStatus(401);
             throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage());
         }
+    }
+    public void afterCompletion(HttpServletRequest request,HttpServletResponse response,Object handler,Exception e){
+        UserContext.remove();
+
     }
 }
