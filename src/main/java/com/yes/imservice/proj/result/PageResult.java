@@ -1,12 +1,15 @@
 package com.yes.imservice.proj.result;
 
-import com.yes.imservice.proj.entity.UserInfo;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
 @Data
-public class PageResult {
+@AllArgsConstructor
+@NoArgsConstructor
+public class PageResult<T> {
     private long total;
-    private List<UserInfo> list;
+    private List<T> list;
 }

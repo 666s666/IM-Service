@@ -36,7 +36,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
         tools.jackson.databind.node.ObjectNode data = mapper.createObjectNode()
                 .put("userId", userId)
                 .put("serverTime", System.currentTimeMillis());
-        data.put("sessions", String.valueOf(mapper.createArrayNode()));
+        data.set("sessions", mapper.createArrayNode());
         pusher.pushToSession(session, new WsFrame(WsType.READY.name(), data));
 
     }
@@ -56,7 +56,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
             dispatch(session, wsFrame);
 
         } catch (Exception e) {
-            log.info("帧处理异常:{}", wsFrame.getType(), e);
+            log.warn("帧处理异常:{}", wsFrame.getType(), e);
             sendError(session, ErrorCode.INTERNAL_SERVER_ERROR.getCode(), ErrorCode.INTERNAL_SERVER_ERROR.getMessage());
 
         }
@@ -66,7 +66,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
         switch (frame.getType() == null ? "" : frame.getType()) {
             case "PING" -> {
                 ObjectNode data = mapper.createObjectNode().put("serverTime", System.currentTimeMillis());
-                pusher.pushToSession(session, new WsFrame("PONG", data));
+                pusher.pushToSession(session, new WsFrame(WsType.PONG.name(), data));
             }
             default -> {
                 sendError(session, ErrorCode.BAD_REQUEST.getCode(), "未知帧类型" + frame.getType());
@@ -81,6 +81,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
         pusher.pushToSession(session, new WsFrame(WsType.ERROR.toString(), data));
     }
 
+    @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Long userId = registry.ownOf(session);
         registry.unregister(session);

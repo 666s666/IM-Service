@@ -11,9 +11,9 @@ public class Conversation {
     private long id;
     private int type;
     private String convKey;
-    private String lastMsgId;
-    private String lastMsgSeq;
+    private Long lastMsgId;
+    private Long lastMsgSeq;
     private String lastMsgSummary;
-    private String lastMsgTime;
+    private LocalDateTime lastMsgTime;
     private LocalDateTime createTime;
 }
