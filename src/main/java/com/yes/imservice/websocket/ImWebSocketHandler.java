@@ -1,0 +1,89 @@
+package com.yes.imservice.websocket;
+
+
+import com.yes.imservice.enums.ErrorCode;
+import com.yes.imservice.enums.WsType;
+import com.yes.imservice.proj.entity.WsFrame;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+
+@Component
+@Slf4j
+public class ImWebSocketHandler extends TextWebSocketHandler {
+    private final ConnectionRegistry registry;
+    private final MessagePusher pusher;
+
+    private final ObjectMapper mapper;
+
+    public ImWebSocketHandler(ConnectionRegistry registry, MessagePusher pusher, ObjectMapper mapper) {
+        this.registry = registry;
+        this.pusher = pusher;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+        Long userId = (Long) session.getAttributes().get("userId");
+        registry.register(userId, session);
+        log.info("ws建立连接:{},{}", userId, registry.onlineCount());
+        tools.jackson.databind.node.ObjectNode data = mapper.createObjectNode()
+                .put("userId", userId)
+                .put("serverTime", System.currentTimeMillis());
+        data.put("sessions", String.valueOf(mapper.createArrayNode()));
+        pusher.pushToSession(session, new WsFrame(WsType.READY.name(), data));
+
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
+        registry.touch(session);
+        WsFrame wsFrame;
+        try {
+            wsFrame = mapper.readValue(message.getPayload(), WsFrame.class);
+
+        } catch (Exception e) {
+            sendError(session, ErrorCode.BAD_REQUEST.getCode(), "frame 不是合法 JSON");
+            return;
+        }
+        try {
+            dispatch(session, wsFrame);
+
+        } catch (Exception e) {
+            log.info("帧处理异常:{}", wsFrame.getType(), e);
+            sendError(session, ErrorCode.INTERNAL_SERVER_ERROR.getCode(), ErrorCode.INTERNAL_SERVER_ERROR.getMessage());
+
+        }
+    }
+
+    private void dispatch(WebSocketSession session, WsFrame frame) {
+        switch (frame.getType() == null ? "" : frame.getType()) {
+            case "PING" -> {
+                ObjectNode data = mapper.createObjectNode().put("serverTime", System.currentTimeMillis());
+                pusher.pushToSession(session, new WsFrame("PONG", data));
+            }
+            default -> {
+                sendError(session, ErrorCode.BAD_REQUEST.getCode(), "未知帧类型" + frame.getType());
+
+            }
+        }
+    }
+
+    private void sendError(WebSocketSession session, int code, String msg) {
+
+        ObjectNode data = mapper.createObjectNode().put("code", code).put("message", msg);
+        pusher.pushToSession(session, new WsFrame(WsType.ERROR.toString(), data));
+    }
+
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        Long userId = registry.ownOf(session);
+        registry.unregister(session);
+        log.info("WS连接关闭 userId:{},code:{}", userId, status);
+    }
+}
