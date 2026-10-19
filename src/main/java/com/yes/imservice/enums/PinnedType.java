@@ -1,7 +1,7 @@
 package com.yes.imservice.enums;
 
 public enum PinnedType {
-    YES(0), NO(1);
+    YES(1), NO(0);
     private final int type;
 
     PinnedType(int type) {

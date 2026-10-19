@@ -8,8 +8,8 @@ import java.time.LocalDateTime;
 @Data
 @TableName("t_conversation")
 public class Conversation {
-    private long id;
-    private int type;
+    private Long id;
+    private Integer type;
     private String convKey;
     private Long lastMsgId;
     private Long lastMsgSeq;

@@ -1,7 +1,6 @@
 package com.yes.imservice.proj.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.yes.imservice.enums.PinnedType;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -11,11 +10,11 @@ import java.time.LocalDateTime;
 public class Member {
     private Long id;
     private Long conversationId;
-    private Long UserId;
+    private Long userId;
     private Long syncSeq;
     private Long readSeq;
-    private int unreadCount;
-    private PinnedType pinned;
+
+    private Integer pinned;
     private int status;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

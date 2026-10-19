@@ -1,13 +1,17 @@
 package com.yes.imservice.controller;
 
+import com.yes.imservice.proj.dto.PinnedDTO;
+import com.yes.imservice.proj.dto.ReadDTO;
+import com.yes.imservice.proj.dto.SingleConvDTO;
 import com.yes.imservice.proj.result.PageResult;
 import com.yes.imservice.proj.result.Result;
-import com.yes.imservice.proj.vo.ConversationListVO;
-import com.yes.imservice.proj.vo.ConversationVO;
+import com.yes.imservice.proj.vo.*;
 import com.yes.imservice.service.ConversationsService;
+import com.yes.imservice.service.MessageService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,15 +21,39 @@ import org.springframework.web.bind.annotation.*;
 public class ConversationsController {
     @Autowired
     ConversationsService conversationsService;
+    @Autowired
+    MessageService messageService;
 
     @PostMapping("/single")
-    public Result<ConversationVO> create(@RequestBody Long peerUserId) {
-        return Result.success(conversationsService.add(peerUserId));
+    public Result<ConversationVO> create(@RequestBody SingleConvDTO singleConvDTO) {
+        return Result.success(conversationsService.add(singleConvDTO.getPeerUserId()));
     }
 
     @GetMapping
     public Result<PageResult<ConversationListVO>> list(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
         return Result.success(conversationsService.page(page, pageSize));
 
+    }
+
+    @PostMapping("/read-all")
+    public Result readAll() {
+        conversationsService.readAll();
+        return Result.success();
+    }
+
+    @GetMapping("/{conversationId}/messages")
+    public Result<MessagePageVO> messagePull(@PathVariable Long conversationId, @RequestParam("cursor") Long cursor, @RequestParam("direction") String direction, @RequestParam("limit") @DefaultValue(value = "50") Integer limit) {
+        return Result.success(messageService.pull(conversationId, cursor, direction, limit));
+    }
+
+
+    @PutMapping("/{conversationId}/read")
+    public Result<ReadVO> read(@PathVariable Long conversationId, @RequestBody ReadDTO readDTO) {
+        return Result.success(conversationsService.read(conversationId, readDTO.getReadSeq()));
+    }
+
+    @PutMapping("/{conversationId}/pinned")
+    public Result<PinnedVO> pinned(@PathVariable Long conversationId, @RequestBody PinnedDTO pinnedDTO) {
+        return Result.success(conversationsService.pinned(conversationId, pinnedDTO.getPinned()));
     }
 }

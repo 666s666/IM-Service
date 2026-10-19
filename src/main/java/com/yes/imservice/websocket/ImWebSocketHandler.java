@@ -1,6 +1,7 @@
 package com.yes.imservice.websocket;
 
 
+import com.yes.imservice.enums.CloseCode;
 import com.yes.imservice.enums.ErrorCode;
 import com.yes.imservice.enums.WsType;
 import com.yes.imservice.proj.entity.WsFrame;
@@ -30,6 +31,10 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+        if (Boolean.TRUE.equals(session.getAttributes().get("authFailed"))) {
+            session.close(new CloseStatus(CloseCode.TOKEN_INVALID.getCode(), "token invalid"));
+            return;
+        }
         Long userId = (Long) session.getAttributes().get("userId");
         registry.register(userId, session);
         log.info("ws建立连接:{},{}", userId, registry.onlineCount());

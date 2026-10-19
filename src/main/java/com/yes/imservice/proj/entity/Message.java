@@ -1,8 +1,6 @@
 package com.yes.imservice.proj.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.yes.imservice.enums.MsgStatus;
-import com.yes.imservice.enums.MsgType;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -14,10 +12,10 @@ public class Message {
     private Long conversationId;
     private Long seq;
     private Long senderId;
-    private MsgType msgType;
+    private Integer msgType;
     private String content;
-    private String clientMagId;
-    private MsgStatus status;
+    private String clientMsgId;
+    private Integer status;
     private String extra;
     private LocalDateTime createTime;
 }
