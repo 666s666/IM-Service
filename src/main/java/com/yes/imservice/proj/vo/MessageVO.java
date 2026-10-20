@@ -4,6 +4,8 @@ import lombok.Data;
 
 @Data
 public class MessageVO {
+    private Long messageId;
+    private Long sendTime;
     private Long conversationId;
     private Long seq;
     private Long senderId;

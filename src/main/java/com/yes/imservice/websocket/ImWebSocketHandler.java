@@ -5,13 +5,17 @@ import com.yes.imservice.enums.CloseCode;
 import com.yes.imservice.enums.ErrorCode;
 import com.yes.imservice.enums.WsType;
 import com.yes.imservice.proj.entity.WsFrame;
+import com.yes.imservice.proj.vo.SessionVO;
+import com.yes.imservice.service.MessageService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 
@@ -20,8 +24,9 @@ import tools.jackson.databind.node.ObjectNode;
 public class ImWebSocketHandler extends TextWebSocketHandler {
     private final ConnectionRegistry registry;
     private final MessagePusher pusher;
-
     private final ObjectMapper mapper;
+    @Autowired
+    MessageService messageService;
 
     public ImWebSocketHandler(ConnectionRegistry registry, MessagePusher pusher, ObjectMapper mapper) {
         this.registry = registry;
@@ -38,10 +43,16 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
         Long userId = (Long) session.getAttributes().get("userId");
         registry.register(userId, session);
         log.info("ws建立连接:{},{}", userId, registry.onlineCount());
-        tools.jackson.databind.node.ObjectNode data = mapper.createObjectNode()
+        ArrayNode sessions = mapper.createArrayNode();
+        for (SessionVO s : messageService.sessionOf(userId)) {
+            sessions.addObject()
+                    .put("conversationId", s.getConversationId())
+                    .put("maxSeq", s.getMaxSeq());
+        }
+        ObjectNode data = mapper.createObjectNode()
                 .put("userId", userId)
                 .put("serverTime", System.currentTimeMillis());
-        data.set("sessions", mapper.createArrayNode());
+        data.set("sessions", sessions);
         pusher.pushToSession(session, new WsFrame(WsType.READY.name(), data));
 
     }

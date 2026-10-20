@@ -11,7 +11,6 @@ import com.yes.imservice.service.MessageService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -42,10 +41,9 @@ public class ConversationsController {
     }
 
     @GetMapping("/{conversationId}/messages")
-    public Result<MessagePageVO> messagePull(@PathVariable Long conversationId, @RequestParam("cursor") Long cursor, @RequestParam("direction") String direction, @RequestParam("limit") @DefaultValue(value = "50") Integer limit) {
+    public Result<MessagePageVO> messagePull(@PathVariable Long conversationId, @RequestParam(value = "cursor", required = false) Long cursor, @RequestParam(value = "direction", defaultValue = "forward") String direction, @RequestParam(value = "limit", defaultValue = "50") Integer limit) {
         return Result.success(messageService.pull(conversationId, cursor, direction, limit));
     }
-
 
     @PutMapping("/{conversationId}/read")
     public Result<ReadVO> read(@PathVariable Long conversationId, @RequestBody ReadDTO readDTO) {

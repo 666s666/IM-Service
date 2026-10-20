@@ -61,7 +61,7 @@ public class ConversationsServiceImpl extends ServiceImpl<ConversationMapper, Co
     @Override
     @Transactional
     public ConversationVO add(Long peerUserId) {
-//        Object json = stringRedisTemplate.opsForValue().get(KEY + peerUserId);
+
         long userId = UserContext.getId();
         if (peerUserId == null) throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "peerUserId is null");
         if (peerUserId == userId) throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "peerId==userId");
@@ -243,7 +243,7 @@ public class ConversationsServiceImpl extends ServiceImpl<ConversationMapper, Co
 
     @Override
     public PinnedVO pinned(Long conversationId, Integer pinned) {
-        if (conversationId == null || pinned == null || (pinned != 1 && pinned != 2)) {
+        if (conversationId == null || pinned == null || (pinned != 1 && pinned != 0)) {
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), ErrorCode.BAD_REQUEST.getMessage());
         }
         Long userId = UserContext.getId();
