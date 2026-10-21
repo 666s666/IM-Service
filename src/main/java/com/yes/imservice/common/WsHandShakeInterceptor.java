@@ -28,11 +28,9 @@ public class WsHandShakeInterceptor implements HandshakeInterceptor {
             attributes.put("userId", userId);
             return true;
         } catch (BizException e) {
-
             attributes.put("authFailed", true);
-            return true;
-
         }
+        return true;
 
     }
 

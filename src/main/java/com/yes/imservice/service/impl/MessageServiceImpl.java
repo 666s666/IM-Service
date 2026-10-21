@@ -2,7 +2,6 @@ package com.yes.imservice.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.yes.imservice.context.UserContext;
 import com.yes.imservice.enums.ErrorCode;
 import com.yes.imservice.enums.MsgStatus;
 import com.yes.imservice.enums.MsgType;
@@ -56,10 +55,10 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     private ObjectMapper mapper;
 
     @Override
-    public MessagePageVO pull(Long conversationId, Long cursor, String direction, Integer limit) {
+    public MessagePageVO pull(Long userId, Long conversationId, Long cursor, String direction, Integer limit) {
         Conversation conversation = conversationMapper.selectById(conversationId);
         if (conversation == null) throw new BizException(ErrorCode.NOT_FOUND.getCode(), "会话未发现");
-        Long userId = UserContext.getId();
+
         Member m = memberOf(conversationId, userId);
         if (m == null) throw new BizException(ErrorCode.FORBIDDEN.getCode(), ErrorCode.FORBIDDEN.getMessage());
         boolean forward;
@@ -76,7 +75,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         long c = (cursor != null && cursor != 0) ? cursor : (forward ? 0L : maxSeq);
         List<Message> rows = forward ? query().eq("conversation_id", conversationId).gt("seq", c)
                 .orderByAsc("seq").last("limit " + (size + 1)).list()
-                : query().eq("conversation_id", conversationId).lt("seq", c).orderByDesc("seq").last("limit" + (size + 1)).list();
+                : query().eq("conversation_id", conversationId).lt("seq", c).orderByDesc("seq").last("limit " + (size + 1)).list();
         boolean hasMore = rows.size() > size;
         List<Message> pageRows = hasMore ? rows.subList(0, size) : rows;
         List<MessageVO> messageVO = pageRows.stream().map(r -> {
@@ -109,10 +108,10 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     }
 
 
-    public ReadVO read(Long conversationId, Long readSeq) {
+    public ReadVO read(Long userId, Long conversationId, Long readSeq) {
         if (readSeq == null) throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "readSeq not can null");
-        Long userId = UserContext.getId();
-        Member user = memberService.query().eq("user_id", userId).eq("conversation_id", conversationId).one();
+
+        Member user = memberService.query().eq("status", 0).eq("user_id", userId).eq("conversation_id", conversationId).one();
         Conversation conversation = conversationMapper.selectById(conversationId);
         if (conversation == null)
             throw new BizException(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMessage());
@@ -150,11 +149,11 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     }
 
     @Override
-    public void handleReadReport(ReadReportDTO dto) {
+    public void handleReadReport(Long userId, ReadReportDTO dto) {
         if (dto.getConversationId() == null || dto.getReadSeq() == null) {
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "conversationId/readSeq is null");
         }
-        read(dto.getConversationId(), dto.getReadSeq());
+        read(userId, dto.getConversationId(), dto.getReadSeq());
     }
 
     @Override
@@ -170,9 +169,10 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         Conversation conversation = conversationMapper.selectById(dto.getConversationId());
         if (conversation == null) throw new BizException(ErrorCode.NOT_FOUND.getCode(), "会话未发现");
         Member self = memberOf(dto.getConversationId(), senderId);
-        if (self == null) throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage());
+        if (self == null)
+            throw new BizException(ErrorCode.NOT_CONVERSATION_MEMBER.getCode(), ErrorCode.NOT_CONVERSATION_MEMBER.getMessage());
         long conversationId = dto.getConversationId();
-        Message message = query().eq("sender_id", senderId).eq("conversation_id", conversationId).one();
+        Message message = getByClientMsgId(conversationId, dto.getClientMsgId());
         if (message == null) {
             long seq = stringRedisTemplate.opsForValue().increment(SEQ_KEY + conversationId);
             message = new Message();
@@ -210,30 +210,30 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
                             .set("sync_seq", message.getSeq())
                             .set("read_seq", message.getSeq())
             );
-            ObjectNode ack = mapper.createObjectNode()
-                    .put("clientMsgId", message.getClientMsgId())
-                    .put("messageId", message.getId())
-                    .put("conversationId", message.getConversationId())
-                    .put("seq", message.getSeq())
-                    .put("sendTime", message.getSenderId());
-            pusher.pushToSession(session, new WsFrame(WsType.MSG_ACK.name(), ack));
-            String nickname = nicknameOf(senderId);
-            List<Member> members = memberService.query().eq("conversation_id", conversationId).eq("status", 0).list();
-            for (Member member : members) {
-                ObjectNode push = mapper.createObjectNode()
-                        .put("messageId", message.getId())
-                        .put("conversationId", conversationId)
-                        .put("seq", message.getSeq())
-                        .put("senderId", senderId)
-                        .put("senderNickname", nickname)
-                        .put("msgType", message.getMsgType())
-                        .put("content", message.getContent())
-                        .put("status", 0)
-                        .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
-                pusher.pushToUser(member.getUserId(), new WsFrame(WsType.MSG_PUSH.name(), push));
-            }
-        }
 
+        }
+        ObjectNode ack = mapper.createObjectNode()
+                .put("clientMsgId", message.getClientMsgId())
+                .put("messageId", message.getId())
+                .put("conversationId", message.getConversationId())
+                .put("seq", message.getSeq())
+                .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
+        pusher.pushToSession(session, new WsFrame(WsType.MSG_ACK.name(), ack));
+        String nickname = nicknameOf(senderId);
+        List<Member> members = memberService.query().eq("conversation_id", conversationId).eq("status", 0).list();
+        for (Member member : members) {
+            ObjectNode push = mapper.createObjectNode()
+                    .put("messageId", message.getId())
+                    .put("conversationId", conversationId)
+                    .put("seq", message.getSeq())
+                    .put("senderId", senderId)
+                    .put("senderNickname", nickname)
+                    .put("msgType", message.getMsgType())
+                    .put("content", message.getContent())
+                    .put("status", message.getStatus())
+                    .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
+            pusher.pushToUser(member.getUserId(), new WsFrame(WsType.MSG_PUSH.name(), push));
+        }
     }
 
     @Override
@@ -245,8 +245,8 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
                 Wrappers.<Member>update()
                         .eq("user_id", userId)
                         .eq("conversation_id", dto.getConversationId())
-                        .lt("sync_msg_seq", dto.getSeq())
-                        .set("sync_msg_seq", dto.getSeq())
+                        .lt("sync_seq", dto.getSeq())
+                        .set("sync_seq", dto.getSeq())
         );
     }
 
@@ -270,7 +270,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     private String nicknameOf(Long senderId) {
 
         User user = userService.getById(senderId);
-        return user.getNickname();
+        return user.getNickname() == null ? user.getUsername() : user.getNickname();
     }
 
     private Member memberOf(long conversationId, Long userId) {

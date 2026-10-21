@@ -5,7 +5,7 @@ import lombok.Data;
 @Data
 public class MsgSendDTO {
     private String clientMsgId;
-    private Long ConversationId;
+    private Long conversationId;
     private Integer msgType;
     private String content;
 }

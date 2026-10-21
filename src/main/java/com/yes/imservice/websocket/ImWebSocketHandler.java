@@ -4,6 +4,10 @@ package com.yes.imservice.websocket;
 import com.yes.imservice.enums.CloseCode;
 import com.yes.imservice.enums.ErrorCode;
 import com.yes.imservice.enums.WsType;
+import com.yes.imservice.exception.BizException;
+import com.yes.imservice.proj.dto.MsgSendDTO;
+import com.yes.imservice.proj.dto.ReadReportDTO;
+import com.yes.imservice.proj.dto.RecvAckDTO;
 import com.yes.imservice.proj.entity.WsFrame;
 import com.yes.imservice.proj.vo.SessionVO;
 import com.yes.imservice.service.MessageService;
@@ -65,35 +69,75 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
             wsFrame = mapper.readValue(message.getPayload(), WsFrame.class);
 
         } catch (Exception e) {
-            sendError(session, ErrorCode.BAD_REQUEST.getCode(), "frame 不是合法 JSON");
+            sendError(session, ErrorCode.BAD_REQUEST.getCode(), "frame 不是合法 JSON", null);
             return;
         }
+        Long userId = (Long) session.getAttributes().get("userId");
         try {
-            dispatch(session, wsFrame);
+            dispatch(session, userId, wsFrame);
 
+        } catch (BizException e) {
+            sendError(session, e.getCode(), e.getMessage(), clientMsgOf(wsFrame));
         } catch (Exception e) {
             log.warn("帧处理异常:{}", wsFrame.getType(), e);
-            sendError(session, ErrorCode.INTERNAL_SERVER_ERROR.getCode(), ErrorCode.INTERNAL_SERVER_ERROR.getMessage());
+            sendError(session, ErrorCode.INTERNAL_SERVER_ERROR.getCode(), ErrorCode.INTERNAL_SERVER_ERROR.getMessage(), clientMsgOf(wsFrame));
 
         }
     }
 
-    private void dispatch(WebSocketSession session, WsFrame frame) {
-        switch (frame.getType() == null ? "" : frame.getType()) {
-            case "PING" -> {
+    private void dispatch(WebSocketSession session, Long userId, WsFrame frame) {
+        WsType type = WsType.parse(frame.getType());
+        if (type == null || type.getDirection() != WsType.Direction.UP) {
+            sendError(session, ErrorCode.BAD_REQUEST.getCode(), ErrorCode.BAD_REQUEST.getMessage(), null);
+            return;
+        }
+        if (frame.getData() == null && type != WsType.PING) {
+            sendError(session, ErrorCode.BAD_REQUEST.getCode(), ErrorCode.BAD_REQUEST.getMessage(), null);
+            return;
+        }
+        switch (type) {
+            case PING -> {
                 ObjectNode data = mapper.createObjectNode().put("serverTime", System.currentTimeMillis());
                 pusher.pushToSession(session, new WsFrame(WsType.PONG.name(), data));
             }
+            case MSG_SEND -> {
+                messageService.handleSend(session, userId, parseData(frame, MsgSendDTO.class));
+            }
+
+            case MSG_RECV_ACK -> {
+                messageService.handleRecAck(userId, parseData(frame, RecvAckDTO.class));
+            }
+            case READ_REPORT -> {
+                messageService.handleReadReport(userId, parseData(frame, ReadReportDTO.class));
+            }
             default -> {
-                sendError(session, ErrorCode.BAD_REQUEST.getCode(), "未知帧类型" + frame.getType());
+                sendError(session, ErrorCode.BAD_REQUEST.getCode(), "未知帧类型" + frame.getType(), null);
 
             }
         }
     }
 
-    private void sendError(WebSocketSession session, int code, String msg) {
+    private <T> T parseData(WsFrame frame, Class<T> clazz) {
+        try {
+            return mapper.treeToValue(frame.getData(), clazz);
+        } catch (Exception e) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(), ErrorCode.BAD_REQUEST.getMessage());
+        }
+    }
+
+    private String clientMsgOf(WsFrame frame) {
+        if (frame.getData() != null && frame.getData().hasNonNull("clientMsgId")) {
+            return frame.getData().get("clientMsgId").asString();
+        }
+        return null;
+    }
+
+    private void sendError(WebSocketSession session, int code, String msg, String ackClientMsgId) {
 
         ObjectNode data = mapper.createObjectNode().put("code", code).put("message", msg);
+        if (ackClientMsgId != null) {
+            data.put("ackClientMsgId", ackClientMsgId);
+        }
         pusher.pushToSession(session, new WsFrame(WsType.ERROR.toString(), data));
     }
 

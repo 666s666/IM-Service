@@ -1,5 +1,6 @@
 package com.yes.imservice.websocket;
 
+import com.yes.imservice.enums.CloseCode;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -16,7 +17,7 @@ public class HeartbeatMonitor {
     public void sweep() {
         registry.sweep(s -> {
             try {
-                s.close(CloseStatus.GOING_AWAY);
+                s.close(new CloseStatus(CloseCode.SERVER_BEAT_TIMEOUT.getCode(), "heartbeat timeout"));
             } catch (Exception ignored) {
 
             }

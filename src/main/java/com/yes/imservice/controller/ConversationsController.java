@@ -1,5 +1,6 @@
 package com.yes.imservice.controller;
 
+import com.yes.imservice.context.UserContext;
 import com.yes.imservice.proj.dto.PinnedDTO;
 import com.yes.imservice.proj.dto.ReadDTO;
 import com.yes.imservice.proj.dto.SingleConvDTO;
@@ -42,12 +43,12 @@ public class ConversationsController {
 
     @GetMapping("/{conversationId}/messages")
     public Result<MessagePageVO> messagePull(@PathVariable Long conversationId, @RequestParam(value = "cursor", required = false) Long cursor, @RequestParam(value = "direction", defaultValue = "forward") String direction, @RequestParam(value = "limit", defaultValue = "50") Integer limit) {
-        return Result.success(messageService.pull(conversationId, cursor, direction, limit));
+        return Result.success(messageService.pull(UserContext.getId(), conversationId, cursor, direction, limit));
     }
 
     @PutMapping("/{conversationId}/read")
     public Result<ReadVO> read(@PathVariable Long conversationId, @RequestBody ReadDTO readDTO) {
-        return Result.success(conversationsService.read(conversationId, readDTO.getReadSeq()));
+        return Result.success(messageService.read(UserContext.getId(), conversationId, readDTO.getReadSeq()));
     }
 
     @PutMapping("/{conversationId}/pinned")

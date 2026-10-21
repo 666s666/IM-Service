@@ -36,9 +36,12 @@ springdoc:
   group-configs:
     - group: 用户模块
       paths-to-match: /users/**
-      packages-to-scan: com.yes.controller
+      packages-to-scan: com.yes.imservice.controller
     - group: 注册登入模块
       paths-to-match: /auth/**
+      packages-to-scan: com.yes.imservice.controller
+    - group: 会话与消息模块
+      paths-to-match: /conversations/**
       packages-to-scan: com.yes.imservice.controller
 
 knife4j:
@@ -49,7 +52,7 @@ knife4j:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-    log-impl:  org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
   global-config:
     db-config:
       id-type: auto

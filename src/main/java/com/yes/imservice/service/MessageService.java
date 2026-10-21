@@ -13,7 +13,7 @@ import org.springframework.web.socket.WebSocketSession;
 import java.util.List;
 
 public interface MessageService extends IService<Message> {
-    MessagePageVO pull(Long conversation, Long cursor, String direction, Integer limit);
+    MessagePageVO pull(Long userId, Long conversation, Long cursor, String direction, Integer limit);
 
     void handleSend(WebSocketSession session, Long senderId, MsgSendDTO dto);
 
@@ -21,7 +21,7 @@ public interface MessageService extends IService<Message> {
 
     List<SessionVO> sessionOf(Long userId);
 
-    ReadVO read(Long conversationId, Long readSeq);
+    ReadVO read(Long userId, Long conversationId, Long readSeq);
 
-    void handleReadReport(ReadReportDTO dto);
+    void handleReadReport(Long userId, ReadReportDTO dto);
 }

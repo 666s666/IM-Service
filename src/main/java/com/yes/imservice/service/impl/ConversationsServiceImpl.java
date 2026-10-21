@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yes.imservice.context.UserContext;
 import com.yes.imservice.enums.ConversationType;
 import com.yes.imservice.enums.ErrorCode;
-import com.yes.imservice.enums.WsType;
 import com.yes.imservice.exception.BizException;
 import com.yes.imservice.mapper.ConversationMapper;
 import com.yes.imservice.mapper.UserMapper;
@@ -16,7 +15,6 @@ import com.yes.imservice.proj.result.PageResult;
 import com.yes.imservice.proj.vo.ConversationListVO;
 import com.yes.imservice.proj.vo.ConversationVO;
 import com.yes.imservice.proj.vo.PinnedVO;
-import com.yes.imservice.proj.vo.ReadVO;
 import com.yes.imservice.service.ConversationsService;
 import com.yes.imservice.service.MemberService;
 import com.yes.imservice.service.MessageService;
@@ -30,7 +28,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -203,44 +200,7 @@ public class ConversationsServiceImpl extends ServiceImpl<ConversationMapper, Co
 
     }
 
-    @Override
-    public ReadVO read(Long conversationId, Long readSeq) {
-        if (readSeq == null) throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "readSeq not can null");
-        Long userId = UserContext.getId();
-        Member user = memberService.query().eq("user_id", userId).eq("conversation_id", conversationId).one();
-        Conversation conversation = getById(conversationId);
-        if (conversation == null)
-            throw new BizException(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMessage());
-        if (user == null) throw new BizException(ErrorCode.FORBIDDEN.getCode(), ErrorCode.FORBIDDEN.getMessage());
-        long maxSeq = conversation.getLastMsgSeq();
-        long target = Math.clamp(readSeq, 0, maxSeq);
-        long newRead = Math.max(target, user.getReadSeq());
-        ReadVO readVO = new ReadVO();
-        memberService.update(
-                Wrappers.<Member>lambdaUpdate().eq(Member::getUserId, userId)
-                        .eq(Member::getConversationId, conversationId)
-                        .lt(Member::getReadSeq, newRead)
-                        .set(Member::getReadSeq, newRead)
-
-        );
-        readVO.setReadSeq(newRead);
-        readVO.setConversationId(conversationId);
-        readVO.setUnreadCount(maxSeq - newRead);
-        Long peerId = peerIdOf(conversation.getConvKey(), userId);
-        if (peerId != null) {
-            WsFrame frame = new WsFrame();
-            ObjectNode data = mapper.createObjectNode()
-                    .put("conversationId", conversationId)
-                    .put("readerId", userId)
-                    .put("readSeq", newRead)
-                    .put("readTime", TimeUtils.toMillis(LocalDateTime.now()));
-            frame.setType(WsType.READ_NOTICE.name());
-            frame.setData(data);
-            pusher.pushToUser(peerId, frame);
-        }
-        return readVO;
-    }
-
+ 
     @Override
     public PinnedVO pinned(Long conversationId, Integer pinned) {
         if (conversationId == null || pinned == null || (pinned != 1 && pinned != 0)) {
