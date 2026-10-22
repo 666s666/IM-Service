@@ -22,6 +22,7 @@ import com.yes.imservice.service.MessageService;
 import com.yes.imservice.service.UserService;
 import com.yes.imservice.utils.TimeUtils;
 import com.yes.imservice.websocket.MessagePusher;
+import com.yes.imservice.websocket.PushRetryQueue;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -49,6 +50,8 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     StringRedisTemplate stringRedisTemplate;
     @Autowired
     MessagePusher pusher;
+    @Autowired
+    PushRetryQueue retryQueue;
     @Autowired
     UserService userService;
     @Autowired
@@ -232,7 +235,9 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
                     .put("content", message.getContent())
                     .put("status", message.getStatus())
                     .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
-            pusher.pushToUser(member.getUserId(), new WsFrame(WsType.MSG_PUSH.name(), push));
+            WsFrame pushFrame = new WsFrame(WsType.MSG_PUSH.name(), push);
+            pusher.pushToUser(member.getUserId(), pushFrame);
+            retryQueue.track(member.getUserId(), member.getConversationId(), message.getSeq(), pushFrame);
         }
     }
 
@@ -241,6 +246,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         if (dto.getConversationId() == null || dto.getSeq() == null) {
             return;
         }
+        retryQueue.ack(userId, dto.getConversationId(), dto.getSeq());
         memberService.update(
                 Wrappers.<Member>update()
                         .eq("user_id", userId)
