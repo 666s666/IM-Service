@@ -200,7 +200,7 @@ public class ConversationsServiceImpl extends ServiceImpl<ConversationMapper, Co
 
     }
 
- 
+
     @Override
     public PinnedVO pinned(Long conversationId, Integer pinned) {
         if (conversationId == null || pinned == null || (pinned != 1 && pinned != 0)) {
