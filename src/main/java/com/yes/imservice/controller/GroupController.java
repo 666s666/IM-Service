@@ -10,6 +10,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @Slf4j
 @Tag(name = "群聊接口")
@@ -24,7 +26,7 @@ public class GroupController {
     }
 
     @PostMapping("/{groupId}/members")
-    public Result invite(@PathVariable long groupId, @RequestBody long[] userIds) {
+    public Result invite(@PathVariable long groupId, @RequestBody List<Long> userIds) {
         groupService.invite(groupId, userIds);
         return Result.success();
     }

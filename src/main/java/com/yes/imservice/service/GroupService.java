@@ -6,10 +6,12 @@ import com.yes.imservice.proj.entity.Group;
 import com.yes.imservice.proj.vo.CreateGroupVO;
 import com.yes.imservice.proj.vo.MembersVO;
 
+import java.util.List;
+
 public interface GroupService extends IService<Group> {
     CreateGroupVO create(CreateGroupDTO dto);
 
-    void invite(long groupId, long[] userIds);
+    void invite(long groupId, List<Long> userIds);
 
     MembersVO list(long groupId);
 

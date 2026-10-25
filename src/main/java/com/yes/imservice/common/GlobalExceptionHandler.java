@@ -4,9 +4,11 @@ import com.yes.imservice.enums.ErrorCode;
 import com.yes.imservice.exception.BizException;
 import com.yes.imservice.proj.result.Result;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
 
 import java.util.stream.Collectors;
 
@@ -19,10 +21,15 @@ public class GlobalExceptionHandler {
         return Result.error(e.getCode(), e.getMessage());
     }
 
-    //    @ExceptionHandler(DuplicateKeyException.class)
-//    public Result<?> onDuplicate(DuplicateKeyException e){
-//        return Result.error(ErrorCode.USERNAME_ALREADY_EXISTS.getCode(),ErrorCode.USERNAME_ALREADY_EXISTS.getMessage());
-//    }
+    @ExceptionHandler(DuplicateKeyException.class)
+    public Result<?> onDuplicate(DuplicateKeyException e) {
+        String msg = String.valueOf(e.getMostSpecificCause().getMessage());
+        if (msg.contains("uk_username")) {
+            return Result.error(ErrorCode.USERNAME_ALREADY_EXISTS.getCode(), ErrorCode.USERNAME_ALREADY_EXISTS.getMessage());
+        }
+        return Result.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "数据冲突，请重试");
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Result<?> onValid(MethodArgumentNotValidException e) {
         String detail = e.getBindingResult().getFieldErrors().stream()

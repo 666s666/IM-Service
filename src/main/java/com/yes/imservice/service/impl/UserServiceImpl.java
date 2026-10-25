@@ -17,6 +17,7 @@ import com.yes.imservice.service.UserService;
 import com.yes.imservice.utils.JwtUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -48,7 +49,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
         user.setCreateTime(LocalDateTime.now());
         user.setUpdateTime(LocalDateTime.now());
-        save(user);
+        try {
+            save(user);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(ErrorCode.USERNAME_ALREADY_EXISTS.getCode(), "用户名已存在");
+        }
+
         RegisterVO registerVO = new RegisterVO();
         BeanUtils.copyProperties(user, registerVO);
         registerVO.setUserId(user.getId());
@@ -58,7 +64,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public LoginVO login(LoginDTO loginDTO) {
         User user = query().eq("username", loginDTO.getUsername()).one();
-        if (user == null || !passwordEncoder.matches(loginDTO.getPassword(), user.getPassword())) {
+        if (user == null || user.getStatus() == 1 || !passwordEncoder.matches(loginDTO.getPassword(), user.getPassword())) {
             throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), "用户名或密码错误");
         }
         LoginVO login = new LoginVO();

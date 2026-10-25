@@ -29,12 +29,13 @@ public class LocalConnectionRegistry implements ConnectionRegistry {
         if (userId != null) {
             lastBeat.remove(session);
             Set<WebSocketSession> t = byUser.get(userId);
-            if (t != null) {
-                t.remove(session);
-                if (t.isEmpty()) {
-                    byUser.remove(userId);
-                }
-            }
+            byUser.compute(userId,
+                    (k, set) -> {
+                        if (set == null) return null;
+                        set.remove(session);
+                        return set.isEmpty() ? null : set;
+                    }
+            );
         }
 
 

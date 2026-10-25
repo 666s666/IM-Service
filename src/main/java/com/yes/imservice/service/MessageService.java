@@ -6,6 +6,7 @@ import com.yes.imservice.proj.dto.ReadReportDTO;
 import com.yes.imservice.proj.dto.RecvAckDTO;
 import com.yes.imservice.proj.entity.Message;
 import com.yes.imservice.proj.vo.MessagePageVO;
+import com.yes.imservice.proj.vo.ReCallMessageVO;
 import com.yes.imservice.proj.vo.ReadVO;
 import com.yes.imservice.proj.vo.SessionVO;
 import org.springframework.web.socket.WebSocketSession;
@@ -24,4 +25,6 @@ public interface MessageService extends IService<Message> {
     ReadVO read(Long userId, Long conversationId, Long readSeq);
 
     void handleReadReport(Long userId, ReadReportDTO dto);
+
+    ReCallMessageVO recall(Long MessageId);
 }
