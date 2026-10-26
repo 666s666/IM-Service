@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
+    private final int MAX_PAGE_SIZE = 50;
     @Autowired
     PasswordEncoder passwordEncoder;
     @Autowired
@@ -92,11 +93,17 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public PageResult page(PageDTO pageDTO) {
+        if (pageDTO.getKeyword().isEmpty()) {
+            return new PageResult(0, List.of());
+        }
+        int pageSize = Math.min(pageDTO.getPageSize(), MAX_PAGE_SIZE);
         Page<User> page = lambdaQuery()
                 .eq(User::getStatus, 0)
-                .like(StringUtils.hasText(pageDTO.getKeyword()), User::getUsername, pageDTO.getKeyword())
+                .and(q -> q.like(User::getUsername, pageDTO.getKeyword().trim())
+                        .or()
+                        .like(StringUtils.hasText(pageDTO.getKeyword().trim()), User::getUsername, pageDTO.getKeyword()))
                 .orderByDesc(User::getCreateTime)
-                .page(new Page<User>(pageDTO.getPage(), pageDTO.getPageSize()));
+                .page(new Page<User>(pageDTO.getPage(), pageSize));
         List<UserInfo> list = page.getRecords().stream().map(this::convert).collect(Collectors.toList());
         PageResult pr = new PageResult();
         pr.setList(list);

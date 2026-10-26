@@ -9,24 +9,28 @@ import com.yes.imservice.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.bind.DefaultValue;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/users")
-@Tag(name="用户接口")
+@Tag(name = "用户接口")
 public class UserController {
     @Autowired
     UserService userService;
+
     @GetMapping("/me")
-    @Operation(summary="用户信息")
-    public Result<UserInfo> me(){
+    @Operation(summary = "用户信息")
+    public Result<UserInfo> me() {
         return Result.success(userService.getByUserId(UserContext.getId()));
     }
+
     @GetMapping
-    @Operation(summary="搜索用户")
-    public Result<PageResult> search(@RequestParam(required = false) String keyword,@RequestParam(defaultValue="1") Integer page,@RequestParam(defaultValue = "20") Integer pageSize){
-        return Result.success(userService.page(new PageDTO(keyword,page,pageSize)));
+    @Operation(summary = "搜索用户")
+    public Result<PageResult> search(@RequestParam(required = true) String keyword, @RequestParam(defaultValue = "1") Integer page, @RequestParam(defaultValue = "20") Integer pageSize) {
+        return Result.success(userService.page(new PageDTO(keyword, page, pageSize)));
 
     }
 }
