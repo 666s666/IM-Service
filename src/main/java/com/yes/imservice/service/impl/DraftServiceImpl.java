@@ -31,7 +31,8 @@ public class DraftServiceImpl extends ServiceImpl<DraftMapper, Draft> implements
         draft.setContent(dto.getContent());
         draft.setUpdateTime(TimeUtils.toDate(dto.getUpdateAt()));
         SaveDraftVO vo = new SaveDraftVO();
-        vo.setHasDraft(true);
+        vo.setContent(dto.getContent());
+        vo.setUpdatedAt(dto.getUpdateAt());
         vo.setConversationId(conversationId);
         return vo;
 

@@ -5,5 +5,6 @@ import lombok.Data;
 @Data
 public class SaveDraftVO {
     private long conversationId;
-    private boolean hasDraft;
+    private String content;
+    private long updatedAt;
 }
