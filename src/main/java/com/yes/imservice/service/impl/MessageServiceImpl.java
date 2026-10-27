@@ -260,7 +260,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
                 .put("messageId", messageId)
                 .put("content", dto.getContent())
                 .put("editTime", TimeUtils.toMillis(now));
-        WsFrame wf = new WsFrame(WsType.MSG_EDIT, data);
+        WsFrame wf = new WsFrame(WsType.MSG_EDIT.name(), data);
         for (Member m : members) {
             pusher.pushToUser(m.getUserId(), wf);
         }
