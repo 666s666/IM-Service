@@ -1,14 +1,12 @@
 package com.yes.imservice.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.yes.imservice.proj.dto.EditMessageDTO;
 import com.yes.imservice.proj.dto.MsgSendDTO;
 import com.yes.imservice.proj.dto.ReadReportDTO;
 import com.yes.imservice.proj.dto.RecvAckDTO;
 import com.yes.imservice.proj.entity.Message;
-import com.yes.imservice.proj.vo.MessagePageVO;
-import com.yes.imservice.proj.vo.ReCallMessageVO;
-import com.yes.imservice.proj.vo.ReadVO;
-import com.yes.imservice.proj.vo.SessionVO;
+import com.yes.imservice.proj.vo.*;
 import org.springframework.web.socket.WebSocketSession;
 
 import java.util.List;
@@ -27,4 +25,6 @@ public interface MessageService extends IService<Message> {
     void handleReadReport(Long userId, ReadReportDTO dto);
 
     ReCallMessageVO recall(Long MessageId);
+
+    EditMessageVO edit(long messageId, EditMessageDTO dto);
 }

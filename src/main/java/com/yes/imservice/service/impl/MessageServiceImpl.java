@@ -10,6 +10,7 @@ import com.yes.imservice.enums.WsType;
 import com.yes.imservice.exception.BizException;
 import com.yes.imservice.mapper.ConversationMapper;
 import com.yes.imservice.mapper.MessageMapper;
+import com.yes.imservice.proj.dto.EditMessageDTO;
 import com.yes.imservice.proj.dto.MsgSendDTO;
 import com.yes.imservice.proj.dto.ReadReportDTO;
 import com.yes.imservice.proj.dto.RecvAckDTO;
@@ -222,6 +223,53 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         vo.setStatus(MsgStatus.RECALLED.getCode());
         return vo;
 
+    }
+
+    @Override
+    public EditMessageVO edit(long messageId, EditMessageDTO dto) {
+        if (dto == null || dto.getContent() == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(), ErrorCode.BAD_REQUEST.getMessage());
+        }
+        if (dto.getContent().length() > MAX_LENGTH) {
+            throw new BizException(ErrorCode.MESSAGE_CONTENT_TOO_LONG.getCode(), ErrorCode.MESSAGE_CONTENT_TOO_LONG.getMessage());
+        }
+        Long userId = UserContext.getId();
+        Message message = query().eq("id", messageId).eq("sender_id", userId).one();
+        if (message == null) {
+            throw new BizException(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMessage());
+        }
+        Member member = memberService.query().eq("conversation_id", message.getConversationId())
+                .eq("user_id", userId).eq("status", 0).one();
+        if (member == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage());
+        }
+        LocalDateTime now = LocalDateTime.now();
+        update(
+                Wrappers.<Message>update()
+                        .eq("id", messageId)
+                        .eq("sender_id", userId)
+                        .eq("status", 0)
+                        .set("content", dto.getContent())
+                        .set("extra", "编辑")
+                        .set("create_time", now)
+        );
+        List<Member> members = memberService.query()
+                .eq("conversation_id", message.getConversationId()).list();
+        ObjectNode data = mapper.createObjectNode();
+        data.put("conversationId", message.getConversationId())
+                .put("messageId", messageId)
+                .put("content", dto.getContent())
+                .put("editTime", TimeUtils.toMillis(now));
+        WsFrame wf = new WsFrame(WsType.MSG_EDIT, data);
+        for (Member m : members) {
+            pusher.pushToUser(m.getUserId(), wf);
+        }
+        EditMessageVO vo = new EditMessageVO();
+        vo.setEdited(true);
+        vo.setContent(dto.getContent());
+        vo.setMessageId(messageId);
+        vo.setStatus(0);
+        return vo;
     }
 
     @Override

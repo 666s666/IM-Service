@@ -3,11 +3,13 @@ package com.yes.imservice.controller;
 import com.yes.imservice.context.UserContext;
 import com.yes.imservice.proj.dto.PinnedDTO;
 import com.yes.imservice.proj.dto.ReadDTO;
+import com.yes.imservice.proj.dto.SaveDraftDTO;
 import com.yes.imservice.proj.dto.SingleConvDTO;
 import com.yes.imservice.proj.result.PageResult;
 import com.yes.imservice.proj.result.Result;
 import com.yes.imservice.proj.vo.*;
 import com.yes.imservice.service.ConversationsService;
+import com.yes.imservice.service.DraftService;
 import com.yes.imservice.service.MessageService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +25,8 @@ public class ConversationsController {
     ConversationsService conversationsService;
     @Autowired
     MessageService messageService;
+    @Autowired
+    DraftService draftService;
 
     @PostMapping("/single")
     public Result<ConversationVO> create(@RequestBody SingleConvDTO singleConvDTO) {
@@ -33,6 +37,11 @@ public class ConversationsController {
     public Result<PageResult<ConversationListVO>> list(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
         return Result.success(conversationsService.page(page, pageSize));
 
+    }
+
+    @GetMapping("/{conversationId}/draft")
+    public Result<SaveDraftVO> saveDraft(@PathVariable long conversationId, @RequestBody SaveDraftDTO dto) {
+        return Result.success(draftService.saveDraft(conversationId, dto));
     }
 
     @PostMapping("/read-all")
