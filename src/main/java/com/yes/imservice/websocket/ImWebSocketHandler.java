@@ -9,7 +9,9 @@ import com.yes.imservice.proj.dto.MsgSendDTO;
 import com.yes.imservice.proj.dto.ReadReportDTO;
 import com.yes.imservice.proj.dto.RecvAckDTO;
 import com.yes.imservice.proj.entity.WsFrame;
+import com.yes.imservice.proj.vo.DraftVO;
 import com.yes.imservice.proj.vo.SessionVO;
+import com.yes.imservice.service.DraftService;
 import com.yes.imservice.service.MessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,8 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
     private final ObjectMapper mapper;
     @Autowired
     MessageService messageService;
+    @Autowired
+    DraftService draftService;
 
     public ImWebSocketHandler(ConnectionRegistry registry, MessagePusher pusher, ObjectMapper mapper) {
         this.registry = registry;
@@ -109,6 +113,9 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
             }
             case READ_REPORT -> {
                 messageService.handleReadReport(userId, parseData(frame, ReadReportDTO.class));
+            }
+            case DRAFT_SYNC -> {
+                draftService.handleDraftSync(userId, parseData(frame, DraftVO.class));
             }
             default -> {
                 sendError(session, ErrorCode.BAD_REQUEST.getCode(), "未知帧类型" + frame.getType(), null);

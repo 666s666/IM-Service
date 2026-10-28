@@ -9,7 +9,7 @@ public enum WsType {
     PONG(Direction.DOWN), READY(Direction.DOWN), MSG_ACK(Direction.DOWN),
     MSG_PUSH(Direction.DOWN), READ_NOTICE(Direction.DOWN),
     READ_REPORT(Direction.UP), MSG_RECALL(Direction.DOWN),
-    ERROR(Direction.DOWN), KICK(Direction.DOWN), MSG_EDIT(Direction.DOWN), DRAFT_SYNC(Direction.DOWN);
+    ERROR(Direction.DOWN), KICK(Direction.DOWN), MSG_EDIT(Direction.DOWN), DRAFT_SYNC(Direction.UP);
     private final Direction direction;
 
     WsType(Direction direction) {

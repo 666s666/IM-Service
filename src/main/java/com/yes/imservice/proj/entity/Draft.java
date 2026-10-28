@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 public class Draft {
     private long id;
     private long conversationId;
-    private long userid;
+    private long userId;
     private String content;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

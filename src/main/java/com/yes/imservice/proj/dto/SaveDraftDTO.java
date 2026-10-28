@@ -5,5 +5,5 @@ import lombok.Data;
 @Data
 public class SaveDraftDTO {
     private String content;
-    private long updateAt;
+    private long updatedAt;
 }

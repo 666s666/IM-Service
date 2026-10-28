@@ -39,9 +39,14 @@ public class ConversationsController {
 
     }
 
+    @PostMapping("/{conversationId}/draft")
+    public Result<DraftVO> saveDraft(@PathVariable long conversationId, @RequestBody SaveDraftDTO dto) {
+        return Result.success(draftService.saveDraft(conversationId, dto, UserContext.getId()));
+    }
+
     @GetMapping("/{conversationId}/draft")
-    public Result<SaveDraftVO> saveDraft(@PathVariable long conversationId, @RequestBody SaveDraftDTO dto) {
-        return Result.success(draftService.saveDraft(conversationId, dto));
+    public Result<DraftVO> getDraft(@PathVariable long conversationId) {
+        return Result.success(draftService.getDraft(conversationId));
     }
 
     @PostMapping("/read-all")
