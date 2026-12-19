@@ -28,6 +28,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -78,10 +80,13 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         }
         int size = Math.min(Math.max(limit, 1), 100);
         long maxSeq = conversation.getLastMsgSeq() == null ? 0 : conversation.getLastMsgSeq();
-        long c = (cursor != null && cursor != 0) ? cursor : (forward ? 0L : maxSeq);
+        boolean hasCursor = cursor != null && cursor != 0;
+        long c = hasCursor ? cursor : (forward ? 0L : maxSeq);
         List<Message> rows = forward ? query().eq("conversation_id", conversationId).gt("seq", c)
                 .orderByAsc("seq").last("limit " + (size + 1)).list()
-                : query().eq("conversation_id", conversationId).lt("seq", c).orderByDesc("seq").last("limit " + (size + 1)).list();
+                : query().eq("conversation_id", conversationId)
+                .lt(hasCursor, "seq", c).le(!hasCursor, "seq", c)
+                .orderByDesc("seq").last("limit " + (size + 1)).list();
         boolean hasMore = rows.size() > size;
         List<Message> pageRows = hasMore ? rows.subList(0, size) : rows;
         List<MessageVO> messageVO = pageRows.stream().map(r -> {
@@ -125,22 +130,28 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         if (user == null) throw new BizException(ErrorCode.FORBIDDEN.getCode(), ErrorCode.FORBIDDEN.getMessage());
         long maxSeq = conversation.getLastMsgSeq();
         long target = Math.clamp(readSeq, 0, maxSeq);
-        long newRead = Math.max(target, user.getReadSeq());
+        long oldRead = user.getReadSeq();
+        long newRead = Math.max(target, oldRead);
         ReadVO readVO = new ReadVO();
-        long oldRead = conversation.getLastMsgSeq();
+        readVO.setConversationId(conversationId);
         if (newRead <= oldRead) {
-            readVO.setConversationId(conversationId);
             readVO.setReadSeq(oldRead);
             readVO.setUnreadCount(maxSeq - oldRead);
             return readVO;
         }
-        memberService.update(
-                Wrappers.<Member>lambdaUpdate().eq(Member::getUserId, userId)
-                        .eq(Member::getConversationId, conversationId)
+        boolean advanced = memberService.update(
+                Wrappers.<Member>lambdaUpdate().eq(Member::getId, user.getId())
+                        .eq(Member::getStatus, 0)
                         .lt(Member::getReadSeq, newRead)
                         .set(Member::getReadSeq, newRead)
-
         );
+        if (!advanced) {
+            Member current = memberOf(conversationId, userId);
+            if (current == null) throw new BizException(ErrorCode.FORBIDDEN.getCode(), ErrorCode.FORBIDDEN.getMessage());
+            readVO.setReadSeq(current.getReadSeq());
+            readVO.setUnreadCount(Math.max(0, maxSeq - current.getReadSeq()));
+            return readVO;
+        }
         long readTime = System.currentTimeMillis();
         List<Member> members = memberService.query()
                 .eq("conversation_id", conversationId)
@@ -308,22 +319,22 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
                 if (message == null) {
                     throw new BizException(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), ErrorCode.INTERNAL_SERVER_ERROR.getMessage());
                 }
-                ackAndPush(session, senderId, message, dto);
-                return;
             }
-
         }
-
+        if (!senderId.equals(message.getSenderId())) {
+            throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "消息标识已被使用");
+        }
+        ackAndPush(session, message);
     }
 
-    private void ackAndPush(WebSocketSession session, long senderId, Message message, MsgSendDTO dto) {
-        String summary = dto.getContent().length() > SUMMARY_MAX ?
-                dto.getContent().substring(0, SUMMARY_MAX) + "..." :
-                dto.getContent();
-        long conversationId = dto.getConversationId();
+    private void ackAndPush(WebSocketSession session, Message message) {
+        String content = message.getContent();
+        String summary = content.length() > SUMMARY_MAX ? content.substring(0, SUMMARY_MAX) + "..." : content;
+        long conversationId = message.getConversationId();
+        long senderId = message.getSenderId();
         conversationMapper.update(
                 Wrappers.<Conversation>update()
-                        .eq("id", dto.getConversationId())
+                        .eq("id", conversationId)
                         .lt("last_msg_seq", message.getSeq())
                         .set("last_msg_seq", message.getSeq())
                         .set("last_msg_id", message.getId())
@@ -334,7 +345,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         memberService.update(
                 Wrappers.<Member>update()
                         .eq("user_id", senderId)
-                        .eq("conversation_id", dto.getConversationId())
+                        .eq("conversation_id", conversationId)
                         .lt("sync_seq", message.getSeq())
                         .set("sync_seq", message.getSeq())
                         .set("read_seq", message.getSeq())
@@ -342,29 +353,33 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         ObjectNode ack = mapper.createObjectNode()
                 .put("clientMsgId", message.getClientMsgId())
                 .put("messageId", message.getId())
-                .put("conversationId", message.getConversationId())
+                .put("conversationId", conversationId)
                 .put("seq", message.getSeq())
                 .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
-        pusher.pushToSession(session, new WsFrame(WsType.MSG_ACK.name(), ack));
-        String nickname = nicknameOf(senderId);
+        ObjectNode push = mapper.createObjectNode()
+                .put("messageId", message.getId())
+                .put("conversationId", conversationId)
+                .put("seq", message.getSeq())
+                .put("senderId", senderId)
+                .put("senderNickname", nicknameOf(senderId))
+                .put("msgType", message.getMsgType())
+                .put("content", message.getContent())
+                .put("status", message.getStatus())
+                .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
+        WsFrame ackFrame = new WsFrame(WsType.MSG_ACK.name(), ack);
+        WsFrame pushFrame = new WsFrame(WsType.MSG_PUSH.name(), push);
         List<Member> members = memberService.query().eq("conversation_id", conversationId).eq("status", 0).list();
-        for (Member member : members) {
-            ObjectNode push = mapper.createObjectNode()
-                    .put("messageId", message.getId())
-                    .put("conversationId", dto.getConversationId())
-                    .put("seq", message.getSeq())
-                    .put("senderId", senderId)
-                    .put("senderNickname", nickname)
-                    .put("msgType", message.getMsgType())
-                    .put("content", message.getContent())
-                    .put("status", message.getStatus())
-                    .put("sendTime", TimeUtils.toMillis(message.getCreateTime()));
-            WsFrame pushFrame = new WsFrame(WsType.MSG_PUSH.name(), push);
-            pusher.pushToUser(member.getUserId(), pushFrame);
-            retryQueue.track(member.getUserId(), member.getConversationId(), message.getSeq(), pushFrame);
-        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                pusher.pushToSession(session, ackFrame);
+                for (Member member : members) {
+                    retryQueue.track(member.getUserId(), conversationId, message.getSeq(), pushFrame);
+                    pusher.pushToUser(member.getUserId(), pushFrame);
+                }
+            }
+        });
     }
-
 
     @Override
     public void handleRecAck(Long userId, RecvAckDTO dto) {
