@@ -44,14 +44,14 @@ public class DraftServiceImpl extends ServiceImpl<DraftMapper, Draft> implements
         if (content == null) {
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), "content not is null");
         }
-        DraftVO vo = insert(userId, conversationId, content);
+        DraftVO vo = persistDraft(conversationId, userId, content);
         broadcast(userId, vo);
         return vo;
 
     }
 
-    DraftVO insert(Long userId, long conversationId, String content) {
-        check(userId, conversationId);
+    private DraftVO persistDraft(long conversationId, Long userId, String content) {
+        check(conversationId, userId);
         if (content.length() > MAX_DRAFT_LENGTH) {
             throw new BizException(ErrorCode.MESSAGE_CONTENT_TOO_LONG.getCode(), "草稿内容超限（最多 4096 字符）");
         }
@@ -89,13 +89,13 @@ public class DraftServiceImpl extends ServiceImpl<DraftMapper, Draft> implements
         return vo;
     }
 
-    private void broadcast(long conversationId, DraftVO vo) {
+    private void broadcast(Long userId, DraftVO vo) {
         ObjectNode data = mapper.createObjectNode()
-                .put("conversationId", conversationId)
+                .put("conversationId", vo.getConversationId())
                 .put("content", vo.getContent())
                 .put("updatedAt", vo.getUpdatedAt());
 
-        pusher.pushToUser(UserContext.getId(), new WsFrame(WsType.DRAFT_SYNC.name(), data));
+        pusher.pushToUser(userId, new WsFrame(WsType.DRAFT_SYNC.name(), data));
     }
 
     @Override
@@ -122,8 +122,8 @@ public class DraftServiceImpl extends ServiceImpl<DraftMapper, Draft> implements
             throw new BizException(ErrorCode.BAD_REQUEST.getCode(), ErrorCode.BAD_REQUEST.getMessage());
         }
         String content = dto.getContent() == null ? "" : dto.getContent();
-        DraftVO vo = insert(userId, dto.getConversationId(), content);
-        broadcast(dto.getConversationId(), vo);
+        DraftVO vo = persistDraft(dto.getConversationId(), userId, content);
+        broadcast(userId, vo);
 
     }
 
