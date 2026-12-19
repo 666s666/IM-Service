@@ -2,6 +2,12 @@
 
 基于 Spring Boot 的即时通讯后端。支持账号登录、单聊、群聊、消息收发与已读、消息编辑和撤回，以及同一账号的多端草稿同步。接口由 HTTP 和 WebSocket 提供。
 
+| 功能 | 入口 |
+| --- | --- |
+| 注册、登录、会话与消息 | [HTTP 控制器](src/main/java/com/yes/imservice/controller/) |
+| 实时消息与多端草稿同步 | [WebSocket 处理器](src/main/java/com/yes/imservice/websocket/ImWebSocketHandler.java) |
+| 会话、成员、消息和草稿数据 | [MySQL 表结构](db/schema.sql) |
+
 ## 本地运行
 
 需要 JDK 21 或更高版本、MySQL 8 和 Redis。Redis 用于实时消息的会话内序号分配。
@@ -93,3 +99,5 @@ Invoke-RestMethod $draftUrl -Headers $headers
 ```
 
 Maven 测试覆盖应用上下文加载和草稿同步服务行为。运行测试不需要提供本机数据库密码或 JWT 密钥。
+
+在 macOS 或 Linux 上，可用 `sh ./mvnw verify` 执行同一组 Maven 检查。
